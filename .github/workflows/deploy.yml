@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:unit
+      - run: python3 -m unittest discover -s test -p '*_test.py'
       # test:e2e -> build:demo -> build, so the widget bundle and the demo site
       # are both produced here; building again separately would be duplication.
       - run: npx playwright install --with-deps chromium
