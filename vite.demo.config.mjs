@@ -14,7 +14,19 @@ export default defineConfig({
     build: {
         outDir,
         emptyOutDir: true,
-        rollupOptions: { input: resolve(import.meta.dirname, 'examples/pyscript.html') },
+        assetsInlineLimit: 0,
+        rollupOptions: {
+            input: {
+                index: resolve(import.meta.dirname, 'examples/pyscript.html'),
+                demo: resolve(import.meta.dirname, 'js/demo.mjs'),
+            },
+            output: {
+                entryFileNames: '[name].mjs',
+                assetFileNames: asset => asset.names.some(name => name.endsWith('.css'))
+                    ? 'demo.css'
+                    : 'assets/[name]-[hash][extname]',
+            },
+        },
     },
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },

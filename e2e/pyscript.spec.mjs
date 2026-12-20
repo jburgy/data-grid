@@ -20,7 +20,7 @@ const VIOLATIONS = [
         violation_status: '', judgment_entry_date: '',
         summons_image: 'http://example.invalid/2',
         fine_amount: '65', penalty_amount: '0', interest_amount: '0',
-        reduction_amount: '0', payment_amount: '65', amount_due: '0',
+        reduction_amount: 'not a number', amount_due: '0',
     },
     {
         plate: 'JKL5555', state: 'NY', license_type: 'PAS', summons_number: '3',
@@ -28,16 +28,23 @@ const VIOLATIONS = [
         precinct: '019', county: 'NY', issuing_agency: 'TRAFFIC',
         violation_status: '', judgment_entry_date: '',
         summons_image: 'http://example.invalid/3',
-        fine_amount: '35', penalty_amount: '25', interest_amount: '2',
+        fine_amount: '35', penalty_amount: '25', interest_amount: '2', extra_dimension: 'late',
         reduction_amount: '0', payment_amount: '0', amount_due: '62',
     },
 ];
 
-// Pyodide plus pandas is a large cold download.
+// Pyodide is a large cold download.
 test.setTimeout(5 * 60 * 1000);
 
 test('drives the grid from Python on a page that is not cross-origin isolated', async ({ page }) => {
     const errors = [];
+    const packages = [];
+    page.on('request', request => {
+        if (/pyscript\.net|\/(?:pandas|numpy)-.*\.whl/.test(request.url())) {
+            packages.push(request.url());
+        }
+    });
+
     page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
     page.on('console', (message) => {
         // sqlite-wasm always warns that it cannot install the OPFS VFS here;
@@ -78,7 +85,7 @@ test('drives the grid from Python on a page that is not cross-origin isolated', 
     ]);
     expect(pivot.head[1]).toEqual(['county', '']);
     expect(pivot.body).toEqual([
-        ['BK', '65', '0', '65', '0', '0'],
+        ['BK', '65', '0', '0', '0', '0'],
         ['NY', '150', '2', '120', '35', '5'],
     ]);
 
@@ -87,6 +94,39 @@ test('drives the grid from Python on a page that is not cross-origin isolated', 
         .map(axis => axis.dataset.name));
     expect(axes).not.toContain('amount_due');
     expect(axes).not.toContain('summons_image');
+    expect(axes).toContain('extra_dimension');
 
+    expect(packages).toEqual([]);
     expect(errors).toEqual([]);
+});
+
+test('published assets can embed the demo directly in another page', async ({ page }) => {
+    await page.route('**/embedded.html', route => route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html>
+            <link rel="stylesheet" href="./demo.css">
+            <div class="data-grid-demo">
+                <p role="status">Loading Python</p>
+                <data-grid data-name="violations" data-db-name="embedded" data-vfs="memdb"></data-grid>
+            </div>
+            <script type="module" src="./demo.mjs"></script>`,
+    }));
+    await page.route('https://data.cityofnewyork.us/**', route => route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify(VIOLATIONS),
+    }));
+    await page.goto('./embedded.html');
+    await expect(page.locator('[role="status"]')).toHaveText(/^15 rows\./, { timeout: 4 * 60 * 1000 });
+    await expect(page.locator('data-grid pivot-table')).toHaveCount(1);
+    await expect(page.locator('iframe')).toHaveCount(0);
+});
+
+test('reports a dataset failure instead of leaving a loading message', async ({ page }) => {
+    await page.route('https://cdn.jsdelivr.net/pyodide/**', route => route.abort());
+    await page.route('https://data.cityofnewyork.us/**', route => route.fulfill({
+        status: 503,
+        body: 'Unavailable',
+    }));
+    await page.goto('./');
+    await expect(page.locator('#status')).toHaveText(/Unable to load the demo:/);
 });

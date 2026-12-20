@@ -16,9 +16,11 @@ thanks to the magic of [WebAssembly](https://webassembly.org/).
 [![<data-grid> driven from Python](examples/pyscript-demo.png)](https://bur.gy/data-grid/)
 
 **[bur.gy/data-grid](https://bur.gy/data-grid/)** &mdash; no Jupyter, no server.
-[PyScript](https://pyscript.net/) fetches the NYC open parking violations
-dataset, reshapes it with pandas, and pushes it into ```<data-grid>```, all in
-the browser. Source: [`examples/pyscript.html`](examples/pyscript.html).
+JavaScript fetches the NYC open parking violations dataset while
+[Pyodide](https://pyodide.org/) loads Python. A standard-library-only
+[Python function](js/demo.py) reshapes it, then [JavaScript](js/demo.mjs)
+pushes it into ```<data-grid>```. Python never accesses the DOM; neither
+PyScript nor pandas is needed. Source: [`examples/pyscript.html`](examples/pyscript.html).
 
 (GitHub renders the image above as a static screenshot &mdash; markdown cannot
 run the component inline, so follow the link for the real thing.)
@@ -68,26 +70,25 @@ The module registers several custom elements (5 to be precise) but only
 </body>
 ```
 
-### PyScript
-Because ```<data-grid>``` is just a custom element, anything that can reach the
-DOM can drive it &mdash; including Python running in the browser under
-[PyScript](https://pyscript.net/). No kernel, no widget protocol, no server:
-```python
-from pyodide.ffi import to_js
-from pyscript import document, window
+### Embedding the Python demo
 
-grid = document.querySelector("data-grid")
-await window.customElements.whenDefined("data-grid")
-while grid.dbId is None:          # set once the sqlite worker has opened the db
-    await window.setTimeout_async(50)
+`npm run build:demo` publishes `demo.css`, `demo.mjs`, and the Python source
+and SQLite worker/WASM assets it loads. To embed the demo directly rather
+than in an iframe, serve the complete `dist-demo` directory at `/data-grid/`
+on the same origin as the page:
 
-await grid.createTable(to_js(fields, dict_converter=window.Object.fromEntries))
-await grid.bulkInsert(to_js(columns), to_js(rows))
-await grid.refresh()
+```html
+<link rel="stylesheet" href="/data-grid/demo.css">
+<div class="data-grid-demo">
+    <p role="status">Loading Python&hellip;</p>
+    <data-grid data-name="violations" data-db-name="demo" data-vfs="memdb"></data-grid>
+</div>
+<script type="module" src="/data-grid/demo.mjs"></script>
 ```
-See [`examples/pyscript.html`](examples/pyscript.html) for the whole thing, and
-`npm run build:demo` to build it. Unlike the Jupyter path this needs no
-`DataGridWidget`, so `anywidget` is not involved at all.
+
+The page needs neither COOP/COEP nor a service worker. JavaScript handles the
+DOM and the grid's existing API; Python only returns fields and rows. Unlike
+the Jupyter path this needs no `DataGridWidget`, so `anywidget` is not involved.
 
 ### Jupyter
 ```<data-grid>``` also ships as an [anyywidget](https://anywidget.dev/).

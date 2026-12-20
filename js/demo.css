@@ -1,0 +1,14 @@
+.data-grid-demo {
+    margin: 2rem 0;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+.data-grid-demo [role="status"] {
+    color: #555;
+    font-size: 0.9rem;
+}
+
+.data-grid-demo data-grid {
+    display: block;
+    overflow-x: auto;
+}
