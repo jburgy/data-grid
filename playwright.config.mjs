@@ -51,7 +51,9 @@ export default defineConfig({
             stdout: 'pipe',
         },
         {
-            command: `npx vite preview --config vite.demo.config.mjs --port ${ISOLATED_DEMO_PORT} --strictPort`,
+            // Vite >= 8.4 refuses a second preview of the same project unless
+            // told otherwise; this one differs only in port and headers.
+            command: `npx vite preview --config vite.demo.config.mjs --port ${ISOLATED_DEMO_PORT} --strictPort --bypass-lock`,
             env: { ISOLATE: '1' },
             url: isolatedDemoURL,
             reuseExistingServer: !process.env.CI,
